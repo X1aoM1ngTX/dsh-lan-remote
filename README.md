@@ -82,7 +82,8 @@ plugin_manager action=install_bundle target=/absolute/path/to/dsh-lan-remote
 ## 分享与收录
 
 - 仓库根目录就是包根，`package.json` 已声明 `dsh.bundle`，可直接被 DSH 安装。
-- 已发布到 npm：`@x1aom1ngtx/dsh-lan-remote`（预构建安装，市场里会显示下载量）。
+- 已发布到 npm：`@x1aom1ngtx/dsh-lan-remote`（预构建安装，市场里会显示下载量）。当前版本 **1.1.0**（修复 DSH 0.3.0 适配）。
+- npm 镜像（如 npmmirror）通常比官方源晚几分钟到几小时；刚发布的版本一时装不上时，等一会儿再试，或按上面的 GitHub commit 方式安装。
 - 已在 [docs/awesome-dsh-plugin.yml](docs/awesome-dsh-plugin.yml) 准备好社区目录条目：把它复制成 `awesome-dsh-plugin` 仓库里的 `data/plugins/X1aoM1ngTX__dsh-lan-remote.yml`，然后提 PR。
 - 目录收录后，社区索引（如 `aaamechanic.github.io/dsh-plugin-market/index.json`）会自动镜像；用户也可以自建 format 1 索引，把地址加到 **插件 → 发现 → 添加索引源**。
 

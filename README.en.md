@@ -82,7 +82,8 @@ So **DSH still owns authentication**; the gateway only rewrites addresses and ad
 ## Sharing and listing
 
 - The repository root is the package root, and `package.json` declares `dsh.bundle`, so DSH can install it as-is.
-- Published on npm as `@x1aom1ngtx/dsh-lan-remote` (prebuilt install; storefronts show its download count).
+- Published on npm as `@x1aom1ngtx/dsh-lan-remote` (prebuilt install; storefronts show its download count). Current version **1.1.0** (DSH 0.3.0 compatibility).
+- Registry mirrors such as npmmirror trail the official registry by minutes to hours; if a just-published version is not installable yet, retry later or use the GitHub commit install above.
 - [docs/awesome-dsh-plugin.yml](docs/awesome-dsh-plugin.yml) holds the community directory entry: copy it to `data/plugins/X1aoM1ngTX__dsh-lan-remote.yml` in a fork of `awesome-dsh-plugin` and open a pull request.
 - Once listed, community indexes (such as `aaamechanic.github.io/dsh-plugin-market/index.json`) mirror it automatically; anyone can also host a format-1 index and add its URL under **Plugins → Discover → Add index source**.
 
