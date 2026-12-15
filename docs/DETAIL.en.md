@@ -4,7 +4,7 @@ Use this computer's DSH from another computer's browser on the same LAN, and kee
 
 ## What it does
 
-- **Share this computer**: a small HTTP/WebSocket gateway on `0.0.0.0:<port>` (4778 by default) transparently proxies to this machine's DSH Web server on `127.0.0.1:50590`. A share link looks like `http://192.168.1.8:4778/?lan=ABCD-1234`.
+- **Share this computer**: a small HTTP/WebSocket gateway on `0.0.0.0:<port>` (4778 by default) transparently proxies to this machine's DSH Web server on its loopback listener (the port is chosen by DSH at startup). A share link looks like `http://192.168.1.8:4778/?lan=ABCD-1234`.
 - **Other computers**: save links, probe whether a peer is reachable, open it in a new tab.
 - **Access code**: resettable at any time; the port is editable.
 - **Durable state**: port, code, sharing switch and peer list persist across DSH restarts.
@@ -23,6 +23,7 @@ The gateway does not move DSH's bind address and does not implement a login:
 1. The browser talks to the gateway, which rewrites `Host`, `Origin` and `Referer` to the loopback authority and forwards.
 2. The gateway checks `?lan=<code>` and exchanges it for the DSH process's own launch token.
 3. DSH mints its own browser cookie; every later HTTP and WebSocket request is authenticated by DSH.
+4. Since DSH 0.3.0 the launch token is contributed through DSH's `webserver/entry-url` event (0.2.x uses the older API). To let the *Connect* link sign in with one click, the gateway treats top-level document navigations as `same-origin` for `Sec-Fetch-Site` and relaxes DSH's `Set-Cookie` from `SameSite=Strict` to `Lax`; cross-site subrequests and POSTs are still refused by DSH's trust check.
 
 ## Security
 

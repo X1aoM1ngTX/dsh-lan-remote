@@ -8,19 +8,19 @@ It appears under **Settings → LAN remote**.
 
 ## What it does
 
-- **Share this computer** — starts a small HTTP/WebSocket gateway on `0.0.0.0:<port>` (4778 by default) that transparently proxies to this machine's DSH Web server on `127.0.0.1:50590`. Share links look like `http://192.168.1.8:4778/?lan=ABCD-1234`.
+- **Share this computer** — starts a small HTTP/WebSocket gateway on `0.0.0.0:<port>` (4778 by default) that transparently proxies to this machine's DSH Web server on its loopback listener (the port is chosen by DSH at startup). Share links look like `http://192.168.1.8:4778/?lan=ABCD-1234`.
 - **Other computers** — saves shared links, probes whether a peer is reachable, and opens it in a new browser tab.
 - **Access code** — resettable at any time; the port is editable.
 - **Durable state** — port, code, sharing switch, and the saved peer list live on disk; sharing is restored after a DSH restart.
 
 ## Install
 
-Through `plugin_manager`:
+Through `plugin_manager` (DSH 0.2.2 and 0.3.x are supported; verified on 0.3.0-rc.2):
 
 **From npm (recommended)** — a prebuilt install with no GitHub connectivity check, and the configured mirrors are tried in turn.
 
 ```text
-plugin_manager action=install_bundle target=@x1aom1ngtx/dsh-lan-remote@1.0.0
+plugin_manager action=install_bundle target=@x1aom1ngtx/dsh-lan-remote@1.1.0
 ```
 
 Or without a version:
@@ -29,10 +29,10 @@ Or without a version:
 plugin_manager action=install_bundle target=@x1aom1ngtx/dsh-lan-remote
 ```
 
-**From the GitHub source** (pin a commit; `858dd4e` is tag `v1.0.0`):
+**From the GitHub source** (pin a commit; `5d698a0` is tag `v1.1.0`):
 
 ```text
-plugin_manager action=install_bundle target=git+https://github.com/X1aoM1ngTX/dsh-lan-remote.git#858dd4e10a7d80bd19d252820eb23ef7705bd104
+plugin_manager action=install_bundle target=git+https://github.com/X1aoM1ngTX/dsh-lan-remote.git#5d698a0606bfcc6352d63485218b4c8f34ec0929
 ```
 
 For local development, point at the directory:
@@ -57,6 +57,7 @@ The gateway neither moves DSH's bind address nor implements a login of its own:
 1. The browser talks to the gateway; the gateway rewrites `Host`, `Origin`, and `Referer` to the loopback authority and forwards to the DSH Web server.
 2. The gateway checks the `?lan=<code>` in the share link and exchanges it for the DSH process's own launch token.
 3. DSH mints its own browser cookie from that token; every later HTTP and WebSocket request is authenticated by DSH, not by the gateway.
+4. Since DSH 0.3.0 the launch token is contributed through DSH's `webserver/entry-url` event (0.2.x still uses the older Connection API). Because the *Connect* link on another computer's settings page is a cross-site top-level navigation, the gateway normalizes `Sec-Fetch-Site` to `same-origin` for document navigations and relaxes the DSH cookie's `SameSite=Strict` to `Lax` as it passes through, so that redirect can carry the login cookie. Cross-site subrequests and POSTs are still refused by DSH's trust check.
 
 So **DSH still owns authentication**; the gateway only rewrites addresses and adds the access-code gate.
 

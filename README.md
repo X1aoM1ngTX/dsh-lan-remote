@@ -8,19 +8,19 @@
 
 ## 功能
 
-- **本机共享**：在 `0.0.0.0:<端口>`（默认 4778）起一个很小的 HTTP/WebSocket 网关，把请求透明转发到本机 `127.0.0.1:50590` 的 DSH Web 服务。分享链接形如 `http://192.168.1.8:4778/?lan=ABCD-1234`。
+- **本机共享**：在 `0.0.0.0:<端口>`（默认 4778）起一个很小的 HTTP/WebSocket 网关，把请求透明转发到本机回环地址上的 DSH Web 服务（端口由 DSH 每次启动决定）。分享链接形如 `http://192.168.1.8:4778/?lan=ABCD-1234`。
 - **其他电脑**：保存别人发来的分享链接，探测对方是否在线，一键在新标签页打开。
 - **访问码**：可随时重置；端口可改。
 - **状态持久化**：端口、访问码、共享开关、位机列表都记在磁盘上；DSH 重启后自动恢复上次的共享状态。
 
 ## 安装
 
-在 DSH 里用 `plugin_manager` 安装。
+在 DSH 里用 `plugin_manager` 安装。支持 DSH 0.2.2 与 0.3.x（0.3.0-rc.2 已验证）。
 
 **从 npm 安装（推荐）**：装的是预构建包，不走 GitHub 连通性检查，国内会依次尝试 npmmirror 等镜像。
 
 ```text
-plugin_manager action=install_bundle target=@x1aom1ngtx/dsh-lan-remote@1.0.0
+plugin_manager action=install_bundle target=@x1aom1ngtx/dsh-lan-remote@1.1.0
 ```
 
 也可以不写版本，取 latest：
@@ -29,10 +29,10 @@ plugin_manager action=install_bundle target=@x1aom1ngtx/dsh-lan-remote@1.0.0
 plugin_manager action=install_bundle target=@x1aom1ngtx/dsh-lan-remote
 ```
 
-**从 GitHub 源码安装**（指向 commit，升级可控；下面的 `858dd4e` 对应标签 `v1.0.0`）：
+**从 GitHub 源码安装**（指向 commit，升级可控；下面的 `5d698a0` 对应标签 `v1.1.0`）：
 
 ```text
-plugin_manager action=install_bundle target=git+https://github.com/X1aoM1ngTX/dsh-lan-remote.git#858dd4e10a7d80bd19d252820eb23ef7705bd104
+plugin_manager action=install_bundle target=git+https://github.com/X1aoM1ngTX/dsh-lan-remote.git#5d698a0606bfcc6352d63485218b4c8f34ec0929
 ```
 
 本地开发时直接指向目录：
@@ -57,6 +57,7 @@ plugin_manager action=install_bundle target=/absolute/path/to/dsh-lan-remote
 1. 浏览器访问网关，网关把 `Host`、`Origin`、`Referer` 改写成回环地址后转发给 DSH Web 服务。
 2. 分享链接里的 `?lan=访问码` 由网关校验；通过后换成 DSH 进程自己的启动令牌，再去访问 DSH。
 3. DSH 用这个令牌签发它自己的浏览器 Cookie，之后的 HTTP 和 WebSocket 请求都由 DSH 自己鉴权。
+4. DSH 0.3.0 起启动令牌改由 DSH 的 `webserver/entry-url` 事件提供（0.2.x 仍使用旧接口）；从另一台电脑的设置页点「连接」属于跨站顶层导航，网关会把这类导航的 `Sec-Fetch-Site` 归为 `same-origin`，并在转发 DSH 的 `Set-Cookie` 时把 `SameSite=Strict` 放宽为 `Lax`，让这次跳转能带上登录 Cookie。跨站子请求和 POST 仍会被 DSH 的信任检查拒绝。
 
 也就是说：**认证仍然由 DSH 负责**，网关只做地址改写和访问码这一道额外门禁。
 
