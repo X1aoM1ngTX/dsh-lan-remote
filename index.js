@@ -18,7 +18,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 
-const VERSION = '1.0.0'
+const VERSION = '1.1.0'
 const API_PREFIX = '/__lan_remote/api'
 const HEALTH_PATH = '/__lan_remote/health'
 const DEFAULT_PORT = 4778
@@ -190,11 +190,31 @@ export function apply(ctx) {
   }
 
   function launchToken() {
+    // DSH <= 0.2.x: Connection owned the process launch token.
     const connection = ctx.get('connection')
-    if (!connection || typeof connection.authenticatedUrl !== 'function') return undefined
+    if (connection && typeof connection.authenticatedUrl === 'function') {
+      try {
+        const url = new URL(connection.authenticatedUrl('http://lan-remote.invalid/'))
+        for (const [key, value] of url.searchParams) return { key, value }
+      } catch (error) {
+        log('launch token unavailable', error)
+      }
+      return undefined
+    }
+    // DSH >= 0.3.0: the token plugin contributes the signed entry URL through
+    // the WebServer's entry-url collection; the token query is process-scoped.
     try {
-      const url = new URL(connection.authenticatedUrl('http://lan-remote.invalid/'))
-      for (const [key, value] of url.searchParams) return { key, value }
+      const entries = []
+      ctx.emit(ctx.webServer, 'webserver/entry-url', 'http://lan-remote.invalid/', entries)
+      for (const entry of entries ?? []) {
+        if (!entry || typeof entry.url !== 'string') continue
+        try {
+          const token = new URL(entry.url).searchParams.get('token')
+          if (token) return { key: 'token', value: token }
+        } catch {
+          // Ignore a malformed entry from an unrelated contributor.
+        }
+      }
     } catch (error) {
       log('launch token unavailable', error)
     }
@@ -241,7 +261,7 @@ export function apply(ctx) {
 
   // -- gateway ------------------------------------------------------------
 
-  function rewriteHeaders(headers, { upgrade = false } = {}) {
+  function rewriteHeaders(headers, { upgrade = false, navigation = false } = {}) {
     const target = upstreamOrigin()
     if (!target) throw new Error('the local Web server is not listening')
     const next = {}
@@ -249,6 +269,14 @@ export function apply(ctx) {
       if (value === undefined) continue
       const lower = key.toLowerCase()
       if (HOP_BY_HOP.has(lower) && !(upgrade && (lower === 'connection' || lower === 'upgrade'))) continue
+      // DSH 0.3's trust fence refuses `sec-fetch-site: cross-site`. A remote
+      // browser reaches the gateway from a different origin, so a top-level
+      // document navigation (the share link) is legitimately cross-site from
+      // the browser's point of view; the gateway is its origin boundary.
+      if (navigation && lower === 'sec-fetch-site' && value === 'cross-site') {
+        next[lower] = 'same-origin'
+        continue
+      }
       if (lower === 'host' || lower === 'origin' || lower === 'referer') continue
       if (lower.startsWith('x-forwarded-') || lower === 'forwarded') continue
       next[lower] = value
@@ -272,7 +300,19 @@ export function apply(ctx) {
     const next = {}
     for (const [key, value] of Object.entries(headers)) {
       if (value === undefined) continue
-      if (HOP_BY_HOP.has(key.toLowerCase())) continue
+      const lower = key.toLowerCase()
+      if (HOP_BY_HOP.has(lower)) continue
+      if (lower === 'set-cookie') {
+        // DSH 0.3 signs the browser Cookie as SameSite=Strict. A share link
+        // opened from another origin loses that cookie on the follow-up
+        // navigation; Lax keeps it for top-level navigation while still
+        // withholding it from cross-site subresource requests.
+        const relax = (cookie) => typeof cookie === 'string'
+          ? cookie.replace(/;\s*SameSite=Strict/gi, '; SameSite=Lax')
+          : cookie
+        next[key] = Array.isArray(value) ? value.map(relax) : relax(value)
+        continue
+      }
       next[key] = value
     }
     return next
@@ -286,7 +326,9 @@ export function apply(ctx) {
     }
     let headers
     try {
-      headers = rewriteHeaders(req.headers)
+      const navigation = (req.method === 'GET' || req.method === 'HEAD')
+        && (req.headers['sec-fetch-mode'] === 'navigate' || req.headers['sec-fetch-dest'] === 'document')
+      headers = rewriteHeaders(req.headers, { navigation })
     } catch (error) {
       sendText(res, 502, String(error?.message ?? error))
       return
@@ -524,6 +566,8 @@ export function apply(ctx) {
     {
       kind: 'exact',
       path: HEALTH_PATH,
+      // Public liveness metadata: peers probe this across the LAN.
+      auth: 'anonymous',
       handler: (req, res) => {
         sendJson(res, 200, { app: 'dsh-lan-remote', version: VERSION, name: hostname(), gateway: runtime !== null && !shuttingDown })
       },
@@ -531,6 +575,7 @@ export function apply(ctx) {
     {
       kind: 'exact',
       path: `${API_PREFIX}/state`,
+      auth: 'required',
       handler: (req, res) => {
         if (!allowed(req)) {
           sendJson(res, 401, { error: 'unauthorized' })
@@ -542,6 +587,7 @@ export function apply(ctx) {
     {
       kind: 'exact',
       path: `${API_PREFIX}/gateway`,
+      auth: 'required',
       handler: async (req, res) => {
         if (!allowed(req)) {
           sendJson(res, 401, { error: 'unauthorized' })
@@ -588,6 +634,7 @@ export function apply(ctx) {
     {
       kind: 'exact',
       path: `${API_PREFIX}/peers`,
+      auth: 'required',
       handler: async (req, res) => {
         if (!allowed(req)) {
           sendJson(res, 401, { error: 'unauthorized' })

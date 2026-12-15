@@ -1,6 +1,6 @@
 {
   "name": "@x1aom1ngtx/dsh-lan-remote",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Share this DSH over the LAN and open other computers' DSH from one settings page.",
   "type": "module",
   "license": "MIT",
@@ -22,7 +22,7 @@
     "gateway"
   ],
   "engines": {
-    "dsh": ">=0.2.2-rc.1 <0.3.0"
+    "dsh": ">=0.2.2-rc.1 <0.4.0-0"
   },
   "publishConfig": {
     "access": "public"
